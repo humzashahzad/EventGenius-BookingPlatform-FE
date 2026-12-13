@@ -8,7 +8,7 @@
   >
     <!-- Brand -->
     <div class="flex items-center h-16 px-4 border-b border-line shrink-0" :class="collapsed ? 'justify-center px-0' : ''">
-      <RouterLink :to="homeTo" class="group flex items-center gap-2.5 min-w-0 rounded-md" :title="collapsed ? 'EventGenius' : undefined">
+      <RouterLink :to="homeTo" class="flex items-center gap-2.5 min-w-0 rounded-md" :title="collapsed ? 'EventGenius' : undefined">
         <AppLogo animated class="w-8 h-8 shrink-0" />
         <span v-show="!collapsed" class="min-w-0">
           <span class="block font-display font-bold text-[0.9375rem] text-ink leading-tight truncate">EventGenius</span>
