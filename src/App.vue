@@ -1,16 +1,20 @@
 <template>
-  <!-- Loading spinner while auth initializes -->
+  <!-- Loading screen while auth initializes -->
   <div
     v-if="!authStore.initialized"
-    class="flex items-center justify-center min-h-screen bg-warm-50 dark:bg-warm-900"
+    class="flex items-center justify-center min-h-screen bg-canvas"
+    role="status"
+    aria-live="polite"
   >
-    <div class="flex flex-col items-center gap-4">
-      <AppLogo class="w-12 h-12" title="EventGenius" />
-      <div
-        class="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"
-        role="status"
-        aria-label="Loading"
-      />
+    <div class="flex flex-col items-center gap-5">
+      <div class="flex items-center gap-2.5">
+        <AppLogo class="w-10 h-10" title="EventGenius" />
+        <span class="font-display font-bold text-xl text-ink tracking-tight">EventGenius</span>
+      </div>
+      <div class="w-40 h-1 rounded-full bg-surface-sunken overflow-hidden" aria-hidden="true">
+        <div class="eg-loading-bar h-full w-1/3 rounded-full bg-brand-strong" />
+      </div>
+      <span class="sr-only">Loading</span>
     </div>
   </div>
 
@@ -27,7 +31,7 @@
 
     <!-- Customer / Shop / Support: floating sidebar + main -->
     <template v-else-if="layout === 'customer' || layout === 'shop' || layout === 'support'">
-      <div class="flex bg-warm-100 dark:bg-warm-900" :class="isMessagesRoute ? 'h-screen overflow-hidden' : 'min-h-screen'">
+      <div class="flex bg-canvas" :class="isMessagesRoute ? 'h-screen overflow-hidden' : 'min-h-screen'">
         <!-- Sidebar -->
         <CustomerSidebar
           v-if="layout === 'customer'"
@@ -45,28 +49,29 @@
         <!-- Overlay on mobile when sidebar open -->
         <div
           v-if="sidebarOpen"
-          class="fixed inset-0 z-30 bg-warm-900/50 backdrop-blur-sm lg:hidden"
+          class="fixed inset-0 z-30 bg-warm-900/50 lg:hidden"
           aria-hidden="true"
           @click="closeSidebar"
         />
 
         <!-- Main content -->
         <div
-          class="flex-1 flex flex-col min-w-0 transition-[margin] duration-300 ease-out"
+          class="flex-1 flex flex-col min-w-0 transition-[margin] duration-200 ease-out"
           :class="sidebarMarginClass"
         >
-          <div class="px-3 pt-3 shrink-0">
-            <TopBar
-              :sidebar-collapsed="sidebarCollapsed"
-              @toggle-sidebar="toggleSidebar"
-            />
-          </div>
-          <div
+          <TopBar
+            :sidebar-collapsed="sidebarCollapsed"
+            @toggle-sidebar="toggleSidebar"
+          />
+          <main
             class="flex-1 min-h-0"
-            :class="isMessagesRoute ? 'overflow-hidden' : 'p-4 sm:p-6 overflow-auto'"
+            :class="isMessagesRoute ? 'overflow-hidden' : 'px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8'"
           >
-            <RouterView />
-          </div>
+            <!-- One RouterView for every page so the shell never remounts between pages. -->
+            <div :class="isMessagesRoute ? 'h-full' : 'mx-auto w-full max-w-[1440px]'">
+              <RouterView />
+            </div>
+          </main>
         </div>
       </div>
     </template>
@@ -75,8 +80,24 @@
       <RouterView />
     </template>
 
-    <Toaster position="top-right" rich-colors close-button :duration="3200" />
+    <ChatWidget v-if="authStore.isLoggedIn" />
   </div>
+
+  <!-- Thin progress bar while a page takes a moment to open (no full-screen loader). -->
+  <div v-if="navigating" class="eg-nav-progress" role="progressbar" aria-label="Opening page" aria-hidden="true" />
+
+  <!-- The one toast host for the whole app. -->
+  <Toaster
+    position="top-right"
+    rich-colors
+    close-button
+    :duration="4000"
+    :visible-toasts="4"
+    :gap="10"
+    :offset="16"
+    :mobile-offset="12"
+    :theme="toastTheme"
+  />
 </template>
 
 <script setup lang="ts">
@@ -87,19 +108,30 @@ import { Toaster } from 'vue-sonner'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 import { useNotificationStore } from '@/stores/notifications'
+import { setPageCacheScope } from '@/composables/usePageCache'
+import { setLiveUser } from '@/lib/liveData'
+import { useLiveRefresh, RESYNC } from '@/composables/useLiveRefresh'
+import api from '@/lib/axios'
+import { useRouter } from 'vue-router'
+import { soundService } from '@/services/soundService'
 import PublicNavbar from '@/components/layout/PublicNavbar.vue'
 import CustomerSidebar from '@/components/layout/CustomerSidebar.vue'
 import Footer from '@/components/layout/Footer.vue'
 import TopBar from '@/components/layout/TopBar.vue'
 import StoreSidebar from '@/components/layout/StoreSidebar.vue'
 import AdminSidebar from '@/components/layout/AdminSidebar.vue'
+import ChatWidget from '@/components/chat/ChatWidget.vue'
 
 const route = useRoute()
+const router = useRouter()
 const authStore = useAuthStore()
 const notifStore = useNotificationStore()
 const chatStore = useChatStore()
 const layout = computed(() => route.meta.layout as string | undefined)
 const isMessagesRoute = computed(() => (route.name as string || '').includes('messages'))
+const toastTheme = ref<'light' | 'dark'>('light')
+// Follow the <html class="dark"> switch (set by the theme store) for toasts.
+let themeObserver: MutationObserver | null = null
 
 // Desktop: sidebar expanded by default, user's choice remembered.
 // Mobile: sidebar is an overlay and starts closed.
@@ -127,7 +159,7 @@ const sidebarOpen = computed(() => !sidebarCollapsed.value)
 
 const sidebarMarginClass = computed(() => {
   const c = sidebarCollapsed.value
-  return c ? 'lg:ml-[5.5rem]' : 'lg:ml-[17.5rem]'
+  return c ? 'lg:ml-[4.5rem]' : 'lg:ml-64'
 })
 
 function closeSidebar() {
@@ -159,11 +191,16 @@ function handleGlobalKeydown(e: KeyboardEvent) {
   toggleSidebar()
 }
 
+// Only a different signed-in account re-runs this (saving the profile replaces the user
+// object but must not reconnect sockets or refetch everything).
 watch(
-  () => authStore.user,
-  async (user) => {
-    if (user && authStore.token) {
-      notifStore.requestBrowserPermission()
+  () => (authStore.user && authStore.token ? authStore.user.id : null),
+  async (userId) => {
+    setPageCacheScope(userId)
+    // Before chat/notifications open the socket, so their instance binds our channels too.
+    setLiveUser(userId && authStore.user ? { id: authStore.user.id, role: authStore.user.role } : null)
+    if (userId) {
+      // System notification permission is only requested from a click (messages page).
       chatStore.connect()
       await Promise.all([
         notifStore.fetchUnread(),
@@ -178,6 +215,71 @@ watch(
   { immediate: true }
 )
 
-onMounted(() => window.addEventListener('keydown', handleGlobalKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown))
+// The signed-in account was changed elsewhere (by support, or on another device): pick up
+// the new details; a deactivated account or revoked session signs out through the API.
+useLiveRefresh(['user.', 'session.'], async (type, data) => {
+  const me = authStore.user
+  if (!me || !authStore.token) return
+  if (type.startsWith('session.')) { void authStore.verifySession(); return }
+  if (type !== RESYNC && data?.id != null && String(data.id) !== String(me.id)) return
+  try {
+    const { data: res } = await api.get('/auth/me')
+    if (res?.data && authStore.user?.id === res.data.id) authStore.user = { ...authStore.user, ...res.data }
+  } catch { /* 401 is handled by the API client */ }
+}, 800)
+
+// Socket came back after a drop: catch up on unread counts that may have been missed.
+useLiveRefresh([], () => { if (authStore.user) void notifStore.fetchUnread() }, 600)
+
+// Route changes keep the current page on screen until the next one is ready; a thin bar
+// shows only if that takes longer than a moment.
+const navigating = ref(false)
+let navTimer: ReturnType<typeof setTimeout> | null = null
+const stopNavBefore = router.beforeEach(() => {
+  if (navTimer) clearTimeout(navTimer)
+  navTimer = setTimeout(() => { navigating.value = true }, 180)
+})
+const endNav = () => {
+  if (navTimer) clearTimeout(navTimer)
+  navTimer = null
+  navigating.value = false
+}
+const stopNavAfter = router.afterEach(endNav)
+const stopNavError = router.onError(endNav)
+
+onMounted(() => {
+  soundService.installUnlock()
+  window.addEventListener('keydown', handleGlobalKeydown)
+  const sync = () => { toastTheme.value = document.documentElement.classList.contains('dark') ? 'dark' : 'light' }
+  sync()
+  themeObserver = new MutationObserver(sync)
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+})
+onBeforeUnmount(() => {
+  stopNavBefore()
+  stopNavAfter()
+  stopNavError()
+  endNav()
+  window.removeEventListener('keydown', handleGlobalKeydown)
+  themeObserver?.disconnect()
+})
 </script>
+
+<style>
+.eg-loading-bar { animation: eg-loading 1.1s ease-in-out infinite; }
+.eg-nav-progress {
+  position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 9999; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(var(--c-brand-strong, 0 0 0) / 1), transparent);
+  background-size: 40% 100%; background-repeat: no-repeat;
+  animation: eg-nav 0.9s ease-in-out infinite;
+}
+@keyframes eg-nav {
+  0% { background-position: -40% 0; }
+  100% { background-position: 140% 0; }
+}
+@media (prefers-reduced-motion: reduce) { .eg-nav-progress { animation: none; background-position: 50% 0; } }
+@keyframes eg-loading {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+</style>

@@ -1,9 +1,20 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { detectPortalFromPath } from '@/lib/portalToken'
+import { setPageTitle, titleForRoute } from '@/lib/pageTitle'
+import { createPortalHistory, setRouteMatcher, crossHostHref, cleanAddressBar } from '@/lib/portalHost'
 
 const router = createRouter({
-  history: createWebHistory('/'),
+  // Portal subdomains (customer./shop./support.) map to /customer, /shop, /support routes.
+  history: createPortalHistory(),
+  // New pages open at the top, Back/Forward restore where you were, #links scroll to their section.
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved
+    if (to.hash) return { el: to.hash, top: 80, behavior: 'smooth' }
+    // Same page with only the query changed (filters, tabs, pagination): keep the position.
+    if (to.path === from.path) return false
+    return { top: 0 }
+  },
   routes: [
     // ── Public ───────────────────────────────────────────────────────────
     {
@@ -25,12 +36,24 @@ const router = createRouter({
       meta: { layout: 'public' },
     },
     {
+      path: '/ask',
+      name: 'ask',
+      component: () => import('@/views/public/AskView.vue'),
+      meta: { layout: 'public' },
+    },
+    {
       path: '/venues/:id/book',
       name: 'venue-booking',
       component: () => import('@/views/public/VenueBookingView.vue'),
       meta: { layout: 'customer', requiresAuth: true, role: 'client' },
     },
 
+    {
+      path: '/shops',
+      name: 'shops',
+      component: () => import('@/views/public/ShopsView.vue'),
+      meta: { layout: 'public' },
+    },
     {
       path: '/stores/:id',
       name: 'store-profile',
@@ -94,6 +117,12 @@ const router = createRouter({
       meta: { layout: 'customer', requiresAuth: true, role: 'client' },
     },
     {
+      path: '/customer/bookings/:id/invoice',
+      name: 'customer-booking-invoice',
+      component: () => import('@/views/client/InvoiceView.vue'),
+      meta: { layout: 'customer', requiresAuth: true, role: 'client' },
+    },
+    {
       path: '/customer/profile',
       name: 'customer-profile',
       component: () => import('@/views/client/ProfileView.vue'),
@@ -112,7 +141,7 @@ const router = createRouter({
       meta: { layout: 'customer', requiresAuth: true, role: 'client' },
     },
 
-    // ── PayFast Payment (SANDBOX) ─────────────────────────────────────────
+    // ── PayFast Payment ────────────────────────────────────────────────────
     {
       path: '/customer/bookings/:id/pay',
       name: 'customer-payment',
@@ -297,6 +326,18 @@ const router = createRouter({
       component: () => import('@/views/admin/SearchRankingView.vue'),
       meta: { layout: 'support', requiresAuth: true, role: 'admin' },
     },
+    // ── Internal form-component showcase (not linked anywhere) ───────────
+    // Open in development at /dev/forms; on a deployed build it is only
+    // reachable by a signed-in admin at /support/dev/forms.
+    {
+      path: '/support/dev/forms',
+      name: 'support-dev-forms',
+      component: () => import('@/views/dev/FormsShowcaseView.vue'),
+      meta: { layout: 'support', requiresAuth: true, role: 'admin' },
+    },
+    import.meta.env.DEV
+      ? { path: '/dev/forms', name: 'dev-forms', component: () => import('@/views/dev/FormsShowcaseView.vue'), meta: { layout: 'auth' } }
+      : { path: '/dev/forms', redirect: '/support/dev/forms' },
     // ── Catch-all ─────────────────────────────────────────────────────────
     {
       path: '/:pathMatch(.*)*',
@@ -304,6 +345,12 @@ const router = createRouter({
       component: () => import('@/views/NotFoundView.vue'),
     },
   ],
+})
+
+// Lets the subdomain history tell real routes from the catch-all.
+setRouteMatcher(path => {
+  const matched = router.resolve(path).matched
+  return matched.length > 0 && matched[matched.length - 1].name !== 'not-found'
 })
 
 // Determine the correct login route based on the path being accessed
@@ -315,6 +362,13 @@ function loginRouteForPath(path: string): { name: string } {
 
 // ── Navigation Guard ───────────────────────────────────────────────────────────
 router.beforeEach(async (to) => {
+  // Pages of another portal (or the public site) live on their own subdomain.
+  const external = crossHostHref(to.fullPath)
+  if (external) {
+    window.location.assign(external)
+    return false
+  }
+
   const authStore = useAuthStore()
 
   // Wait for initial auth check to complete
@@ -342,5 +396,10 @@ router.beforeEach(async (to) => {
     return authStore.defaultRoute
   }
 })
+
+// Tab title: "EventGenius | {Page Title}" (detail pages refine it with their own name).
+router.afterEach(to => setPageTitle(titleForRoute(to.name)))
+
+router.isReady().then(() => cleanAddressBar(router.currentRoute.value.fullPath)).catch(() => {})
 
 export default router

@@ -12,6 +12,8 @@ import {
   Bell,
   MailOpen,
   BellOff,
+  Volume2,
+  VolumeX,
   X,
   User,
   LayoutGrid,
@@ -102,6 +104,23 @@ import {
   Zap,
   Ban,
   Map,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  Inbox,
+  Wallet,
+  Receipt,
+  Banknote,
+  ArrowUpRight,
+  ArrowDownRight,
+  CalendarClock,
+  ChartColumn,
+  ListFilter,
+  LocateFixed,
+  StarHalf,
+  IdCard,
+  CalendarRange,
+  CircleX,
 } from 'lucide-vue-next'
 
 const iconMap: Record<string, Component> = {
@@ -136,6 +155,8 @@ const iconMap: Record<string, Component> = {
   'bell': Bell,
   'bell-off': BellOff,
   'bell-ringing': BellRing,
+  'volume': Volume2,
+  'volume-off': VolumeX,
   'mail-opened': MailOpen,
   'mail': Mail,
   'message': MessageSquare,
@@ -248,12 +269,30 @@ const iconMap: Record<string, Component> = {
   'camera': Camera,
   'bolt': Zap,
   'ban': Ban,
+  'trending-up': TrendingUp,
+  'trending-down': TrendingDown,
+  'minus': Minus,
+  'inbox': Inbox,
+  'wallet': Wallet,
+  'receipt': Receipt,
+  'banknote': Banknote,
+  'arrow-up-right': ArrowUpRight,
+  'arrow-down-right': ArrowDownRight,
+  'calendar-clock': CalendarClock,
+  'chart-bar': ChartColumn,
+  'list-filter': ListFilter,
+  'shield-check': ShieldCheck,
+  'locate': LocateFixed,
+  'star-half': StarHalf,
+  'id-card': IdCard,
+  'calendar-range': CalendarRange,
+  'circle-x': CircleX,
 }
 
 const props = withDefaults(
   defineProps<{
     icon: string
-    class?: string
+    class?: string | (string | false | null | undefined)[]
     size?: number
   }>(),
   { class: '', size: 0 }
@@ -264,10 +303,12 @@ const iconComponent = computed(() => {
   return iconMap[key] || CircleHelp
 })
 
+const classString = computed(() => (Array.isArray(props.class) ? props.class.filter(Boolean).join(' ') : props.class || ''))
+
 const iconSize = computed(() => {
   if (props.size > 0) return props.size
   // Extract size from class (e.g. 'w-5 h-5' → 20)
-  const match = props.class?.match(/w-(\d+(?:\.\d+)?)/)
+  const match = classString.value.match(/w-(\d+(?:\.\d+)?)/)
   if (match) {
     const val = parseFloat(match[1])
     return val * 4 // Tailwind: w-5 = 20px
@@ -275,5 +316,5 @@ const iconSize = computed(() => {
   return 20 // default
 })
 
-const iconClass = computed(() => props.class || 'w-5 h-5')
+const iconClass = computed(() => classString.value || 'w-5 h-5')
 </script>

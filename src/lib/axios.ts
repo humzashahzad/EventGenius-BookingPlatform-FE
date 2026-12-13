@@ -1,4 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
+import { hrefFor } from '@/lib/portalHost'
 import { currentPortal, detectPortalFromPath, getToken, setToken, removeToken, type Portal } from '@/lib/portalToken'
 
 const api = axios.create({
@@ -11,6 +12,13 @@ const api = axios.create({
     Accept: 'application/json',
   },
 })
+
+// Websocket socket id (set by the Echo client) so the API can leave this tab out of
+// broadcasts about its own actions (Laravel's toOthers()).
+let socketIdProvider: (() => string | null) | null = null
+export function setSocketIdProvider(fn: (() => string | null) | null): void {
+  socketIdProvider = fn
+}
 
 /** Which portal/token a request was sent with, so a 401 only clears that exact token. */
 type AuthTaggedConfig = InternalAxiosRequestConfig & { _authPortal?: Portal; _authToken?: string | null }
@@ -38,6 +46,8 @@ api.interceptors.request.use((config: AuthTaggedConfig) => {
     config.headers.Authorization = `Bearer ${token}`
     config._authToken = token
   }
+  const socketId = isApiRequest(config) ? socketIdProvider?.() : null
+  if (socketId) config.headers['X-Socket-ID'] = socketId
   return config
 })
 
@@ -65,7 +75,7 @@ api.interceptors.response.use(
         window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: { portal } }))
         const path = window.location.pathname
         if (!path.includes('/sign-in') && !path.includes('/sign-up')) {
-          window.location.href = portal === 'support' ? '/support/sign-in' : portal === 'shop' ? '/shop/sign-in' : '/customer/sign-in'
+          window.location.href = hrefFor(portal === 'support' ? '/support/sign-in' : portal === 'shop' ? '/shop/sign-in' : '/customer/sign-in')
         }
       }
     }
