@@ -37,7 +37,7 @@ const props = withDefaults(defineProps<{
   tone?: 'brand' | 'on-dark' | 'white'
   /** Accessible name. Leave empty when the logo sits next to the visible "EventGenius" text. */
   title?: string
-  /** Draws itself in on load, then slowly turns and breathes (hover: a quick spin). Off for reduced motion. */
+  /** Draws itself in on load, then rests; hovering its link gives a quick spin. Off for reduced motion. */
   animated?: boolean
 }>(), { tone: 'brand', title: '', animated: false })
 
@@ -50,14 +50,9 @@ const toneClass = computed(() => ({
 
 <style scoped>
 /* 1. Draw-in: the outline traces itself, then the fill fades in.
-   2. Idle: a slow turn plus a gentle "breath".
-   3. Hover/focus on the surrounding link (.group): a quick extra spin. */
-.app-logo-animated {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: app-logo-turn 24s linear 1.8s infinite, app-logo-breathe 4s ease-in-out 1.8s infinite;
-  overflow: visible;
-}
+   2. Then it rests (no idle motion).
+   3. Hover/focus on the surrounding link (.group): a quick spin. */
+.app-logo-animated { overflow: visible; }
 .app-logo-animated .app-logo-mark {
   stroke: currentColor;
   stroke-width: 0.6;
@@ -75,15 +70,9 @@ const toneClass = computed(() => ({
 
 @keyframes app-logo-draw { to { stroke-dashoffset: 0; } }
 @keyframes app-logo-fill { to { fill-opacity: 1; stroke-width: 0; } }
-@keyframes app-logo-turn { to { rotate: 360deg; } }
 @keyframes app-logo-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
-@keyframes app-logo-breathe {
-  0%, 100% { scale: 1; }
-  50% { scale: 1.07; }
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .app-logo-animated,
   .app-logo-animated .app-logo-spin { animation: none !important; }
   .app-logo-animated .app-logo-mark { animation: none; stroke-dashoffset: 0; fill-opacity: 1; stroke-width: 0; }
 }
