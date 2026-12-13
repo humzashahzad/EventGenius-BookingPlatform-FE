@@ -6,7 +6,7 @@
   >
     <div class="content-container flex items-center justify-between h-16">
       <RouterLink to="/" class="flex items-center gap-2.5 shrink-0 rounded-md" @click="mobileOpen = false">
-        <AppLogo animated class="w-8 h-8" />
+        <AppLogo class="w-8 h-8" />
         <span class="font-display font-bold text-[1.0625rem] text-ink tracking-tight">EventGenius</span>
       </RouterLink>
 

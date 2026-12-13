@@ -3,7 +3,7 @@
     <!-- Header -->
     <header class="p-5 sm:p-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between border-b-2 border-brand-strong">
       <div class="flex items-center gap-3 min-w-0">
-        <AppLogo class="w-10 h-10" />
+        <AppLogo :animated="false" class="w-10 h-10" />
         <div class="min-w-0">
           <p class="font-display text-lg font-bold text-ink leading-tight">{{ invoice.issuer.name }}</p>
           <p class="text-xs text-ink-muted break-words">{{ invoice.issuer.tagline }} · {{ invoice.issuer.website }}</p>
