@@ -6,13 +6,15 @@
       ref="launcherRef"
       type="button"
       class="cw-launcher"
+      :class="{ 'cw-launcher-float': !widget.open }"
       :style="launcherStyle"
       :aria-label="launcherLabel"
       :aria-expanded="widget.open"
       :aria-controls="panelId"
       @click="widget.toggle()"
     >
-      <AppIcon :icon="widget.open ? 'chevron-down' : 'message-circle'" class="w-6 h-6" />
+      <AppIcon v-if="widget.open" icon="chevron-down" class="w-6 h-6" />
+      <AppLogo v-else tone="white" class="w-8 h-8" />
       <span v-if="unread > 0 && !widget.open" class="count-badge cw-launcher-badge" aria-hidden="true">
         {{ unread > 99 ? '99+' : unread }}
       </span>
@@ -61,6 +63,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import AppLogo from '@/components/brand/AppLogo.vue'
 import ChatWidgetList from '@/components/chat/ChatWidgetList.vue'
 import ChatWidgetConversation from '@/components/chat/ChatWidgetConversation.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -314,6 +317,14 @@ onBeforeUnmount(() => {
   transition: background-color .15s ease, bottom .2s ease;
 }
 .cw-launcher:hover { background: var(--brand-hover); }
+/* Gentle float while closed; pauses on hover/focus so it is easy to click. */
+.cw-launcher-float { animation: cw-float 3.2s ease-in-out infinite; }
+.cw-launcher-float:hover,
+.cw-launcher-float:focus-visible { animation-play-state: paused; }
+@keyframes cw-float {
+  0%, 100% { transform: translateY(0); box-shadow: var(--shadow-lg); }
+  50% { transform: translateY(-6px); box-shadow: var(--shadow-xl); }
+}
 .cw-launcher:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .cw-launcher-badge {
   position: absolute;
@@ -373,6 +384,7 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .cw-panel { animation: none; }
   .cw-launcher { transition: none; }
+  .cw-launcher-float { animation: none; }
 }
 </style>
 
