@@ -35,9 +35,9 @@ const props = withDefaults(defineProps<{
   tone?: 'brand' | 'on-dark' | 'white'
   /** Accessible name. Leave empty when the logo sits next to the visible "EventGenius" text. */
   title?: string
-  /** Draws itself in on page load (no rotation). Off for reduced motion. */
+  /** Draws itself in, rests, erases and redraws every few seconds (no rotation). On by default; off for reduced motion. */
   animated?: boolean
-}>(), { tone: 'brand', title: '', animated: false })
+}>(), { tone: 'brand', title: '', animated: true })
 
 const toneClass = computed(() => ({
   brand: 'text-primary-600 dark:text-primary-400',
@@ -47,7 +47,8 @@ const toneClass = computed(() => ({
 </script>
 
 <style scoped>
-/* Draw-in on page load: the outline traces itself, then the fill fades in. No rotation. */
+/* Draw-in loop (no rotation): the outline traces itself in, the fill fades in, it rests,
+   then fades back to an outline that erases itself, and the cycle starts again. */
 .app-logo-animated { overflow: visible; }
 .app-logo-animated .app-logo-mark {
   stroke: currentColor;
@@ -55,11 +56,17 @@ const toneClass = computed(() => ({
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   fill-opacity: 0;
-  animation: app-logo-draw 1.4s ease-out forwards, app-logo-fill .5s ease-out 1.1s forwards;
+  animation: app-logo-cycle 7s ease-in-out infinite;
 }
 
-@keyframes app-logo-draw { to { stroke-dashoffset: 0; } }
-@keyframes app-logo-fill { to { fill-opacity: 1; stroke-width: 0; } }
+@keyframes app-logo-cycle {
+  0%   { stroke-dashoffset: 100;  fill-opacity: 0; stroke-width: 0.6; }
+  20%  { stroke-dashoffset: 0;    fill-opacity: 0; stroke-width: 0.6; }
+  28%  { stroke-dashoffset: 0;    fill-opacity: 1; stroke-width: 0; }
+  86%  { stroke-dashoffset: 0;    fill-opacity: 1; stroke-width: 0; }
+  92%  { stroke-dashoffset: 0;    fill-opacity: 0; stroke-width: 0.6; }
+  100% { stroke-dashoffset: -100; fill-opacity: 0; stroke-width: 0.6; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .app-logo-animated .app-logo-mark { animation: none; stroke-dashoffset: 0; fill-opacity: 1; stroke-width: 0; }
